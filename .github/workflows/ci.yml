@@ -52,7 +52,7 @@ jobs:
       - name: a vocabulary added in tiktoken 5
         run: cargo test --no-default-features --features vocab-qwen3_5
       # the semantic tests run all-MiniLM-L6-v2 (91 MB) on the CPU
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface
           key: hf-all-MiniLM-L6-v2
