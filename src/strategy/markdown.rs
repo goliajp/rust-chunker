@@ -96,6 +96,11 @@ fn extract_sections<'a>(text: &'a str, newlines: &[usize]) -> Vec<Section<'a>> {
     .peekable();
 
     while let Some(line) = lines.next() {
+        if offset(line, text) < front_matter_end {
+            push_content(line, text, &mut current);
+            continue;
+        }
+
         let body = line.trim_start();
         let indent = line.len() - body.len();
         let indented_enough = indent <= MAX_BLOCK_INDENT;
@@ -117,14 +122,9 @@ fn extract_sections<'a>(text: &'a str, newlines: &[usize]) -> Vec<Section<'a>> {
             continue;
         }
 
-        // --- headers -------------------------------------------------------
-        // Front matter is metadata, not prose: its closing `---` follows an
-        // ordinary `key: value` line and would otherwise read as a setext rule.
-        let in_front_matter = offset(line, text) < front_matter_end;
-
         let mut header: Option<(usize, &str)> = None;
 
-        if !in_front_matter && indented_enough {
+        if indented_enough {
             if let Some(level) = atx_level(body) {
                 header = Some((level, body.trim_end()));
             } else if !body.trim().is_empty()
@@ -354,6 +354,18 @@ mod tests {
             0,
             "an unterminated block is not front matter"
         );
+    }
+
+    #[test]
+    fn front_matter_fence_does_not_hide_the_first_heading() {
+        let metadata = "---\nexample: |\n  ```sh\n  echo hi\n---\n";
+        let text = format!("{metadata}# Title\nbody\n");
+        let chunks = split_markdown(&text, 128, 0, encoder());
+        assert_eq!(chunks.len(), 2);
+        assert_eq!(chunks[0].content, metadata);
+        assert_eq!(chunks[1].section(), Some("# Title"));
+        assert_eq!(chunks[1].content, "body\n");
+        assert_eq!(&text[chunks[1].byte_range()], "body\n");
     }
 
     #[test]
