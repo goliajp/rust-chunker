@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.3] - 2026-12-09
+
+### Changed
+
+- Faster at small budgets, with the same chunks. The planner looked up
+  token boundaries by a binary search of the whole document for every
+  chunk; it now searches outwards from where the previous chunk ended. On
+  an Apple M6, one thread, `o200k_base`, median of three runs: 7 to 29%
+  less time than 3.1.0, and at 128 tokens a split takes 1.6 to 2.5 times
+  one `encode` of the document (3.1.0: 2.0 to 3.3 times).
+
 ## [3.1.2] - 2026-12-08
 
 ### Fixed
