@@ -55,33 +55,33 @@ let kept: Vec<chunkedrs::OwnedChunk> = chunks.iter().map(|c| c.to_owned_chunk())
 
 ## Performance
 
-Milliseconds per document, median of 9 rounds after warmup, then the median of three runs. Apple M6 Mac mini, rustc 1.100, release with LTO, `TIKTOKEN_THREADS=1`, `o200k_base`, no overlap, 2026-11-27; the load average stayed between 1.1 and 2.2. The columns of each row were measured one right after another. chunkedrs 3.1.0, 3.0.0 and 2.2.0 are the previous releases, on the same tiktoken 5.7. text-splitter gets the same `max_tokens` as its capacity and its defaults otherwise; its code splitter uses tree-sitter-rust 0.24.
+Milliseconds per document, median of 9 rounds after warmup, then the median of three runs. Apple M6 Mac mini, rustc 1.100, release with LTO, `TIKTOKEN_THREADS=1`, `o200k_base`, no overlap, 2026-12-09; the load average stayed between 1.1 and 2.1. The columns of each row were measured one right after another. chunkedrs 3.1.0, 3.0.0 and 2.2.0 are earlier releases, on the same tiktoken 5.8. text-splitter gets the same `max_tokens` as its capacity and its defaults otherwise; its code splitter uses tree-sitter-rust 0.24.
 
-| corpus | strategy | max_tokens | one `encode` | chunkedrs | chunkedrs 3.1.0 | chunkedrs 3.0.0 | chunkedrs 2.2.0 | text-splitter + tiktoken 5.7 | text-splitter + tiktoken-rs 0.12 |
+| corpus | strategy | max_tokens | one `encode` | chunkedrs | chunkedrs 3.1.0 | chunkedrs 3.0.0 | chunkedrs 2.2.0 | text-splitter + tiktoken 5.8 | text-splitter + tiktoken-rs 0.12 |
 |---|---|--:|--:|--:|--:|--:|--:|--:|--:|
-| book_en.txt | recursive | 512 | 0.089 | **0.130** | 0.140 | 0.160 | 0.254 | 0.933 | 24.64 |
-| book_en.txt | recursive | 128 | 0.092 | **0.164** | 0.182 | 0.202 | 0.300 | 1.981 | 46.01 |
-| zh_xiyouji.md | recursive | 512 | 0.093 | **0.140** | 0.142 | 0.162 | 0.263 | 0.361 | 14.88 |
-| zh_xiyouji.md | markdown | 512 | 0.093 | **0.147** | 0.156 | 0.176 | 0.283 | 0.800 | 30.03 |
-| zh_xiyouji.md | recursive | 128 | 0.093 | **0.209** | 0.224 | 0.243 | 0.358 | 1.100 | 22.54 |
-| zh_xiyouji.md | markdown | 128 | 0.093 | **0.220** | 0.243 | 0.261 | 0.392 | 1.512 | 32.42 |
-| ja_neko.txt | recursive | 512 | 0.054 | **0.093** | 0.103 | 0.120 | 0.173 | 0.586 | 35.72 |
-| ja_neko.txt | recursive | 128 | 0.054 | **0.157** | 0.179 | 0.197 | 0.243 | 1.542 | 49.89 |
-| md_rust_book.md | recursive | 512 | 0.079 | **0.115** | 0.126 | 0.145 | 0.226 | 0.586 | 15.97 |
-| md_rust_book.md | markdown | 512 | 0.079 | **0.145** | 0.160 | 0.183 | 0.299 | 0.921 | 18.21 |
-| md_rust_book.md | recursive | 128 | 0.079 | **0.150** | 0.161 | 0.182 | 0.260 | 0.695 | 15.74 |
-| md_rust_book.md | markdown | 128 | 0.079 | **0.187** | 0.212 | 0.234 | 0.360 | 1.366 | 24.14 |
-| code_rust.txt | recursive | 512 | 0.048 | **0.075** | 0.087 | 0.099 | 0.149 | 0.256 | 8.41 |
-| code_rust.txt | code | 512 | 0.048 | **0.076** | 0.093 | 0.104 | 0.155 | 4.866 | 24.65 |
-| code_rust.txt | recursive | 128 | 0.048 | **0.107** | 0.123 | 0.136 | 0.178 | 0.390 | 10.96 |
-| code_rust.txt | code | 128 | 0.048 | **0.115** | 0.149 | 0.161 | 0.203 | 5.696 | 44.34 |
+| book_en.txt | recursive | 512 | 0.089 | **0.126** | 0.142 | 0.163 | 0.259 | 0.940 | 24.82 |
+| book_en.txt | recursive | 128 | 0.092 | **0.148** | 0.181 | 0.203 | 0.303 | 1.993 | 46.31 |
+| zh_xiyouji.md | recursive | 512 | 0.093 | **0.130** | 0.140 | 0.161 | 0.261 | 0.361 | 14.95 |
+| zh_xiyouji.md | markdown | 512 | 0.093 | **0.139** | 0.154 | 0.176 | 0.282 | 0.799 | 29.95 |
+| zh_xiyouji.md | recursive | 128 | 0.092 | **0.176** | 0.221 | 0.244 | 0.356 | 1.121 | 22.46 |
+| zh_xiyouji.md | markdown | 128 | 0.092 | **0.189** | 0.238 | 0.259 | 0.400 | 1.561 | 32.32 |
+| ja_neko.txt | recursive | 512 | 0.054 | **0.085** | 0.101 | 0.120 | 0.177 | 0.602 | 35.69 |
+| ja_neko.txt | recursive | 128 | 0.054 | **0.133** | 0.176 | 0.198 | 0.246 | 1.578 | 50.33 |
+| md_rust_book.md | recursive | 512 | 0.079 | **0.110** | 0.125 | 0.146 | 0.227 | 0.588 | 16.03 |
+| md_rust_book.md | markdown | 512 | 0.079 | **0.142** | 0.159 | 0.182 | 0.299 | 0.918 | 18.22 |
+| md_rust_book.md | recursive | 128 | 0.079 | **0.133** | 0.160 | 0.181 | 0.259 | 0.702 | 15.79 |
+| md_rust_book.md | markdown | 128 | 0.079 | **0.174** | 0.211 | 0.232 | 0.360 | 1.362 | 24.10 |
+| code_rust.txt | recursive | 512 | 0.048 | **0.072** | 0.085 | 0.098 | 0.148 | 0.253 | 8.46 |
+| code_rust.txt | code | 512 | 0.048 | **0.074** | 0.092 | 0.104 | 0.154 | 4.847 | 24.73 |
+| code_rust.txt | recursive | 128 | 0.048 | **0.098** | 0.123 | 0.135 | 0.176 | 0.384 | 11.02 |
+| code_rust.txt | code | 128 | 0.048 | **0.107** | 0.150 | 0.163 | 0.203 | 5.658 | 44.71 |
 
 `book_en.txt` is 200,000 bytes of *Pride and Prejudice*, `zh_xiyouji.md` 178,622 bytes of *Journey to the West* chapters 1-9 in markdown (Wikisource), `ja_neko.txt` the first 180,000 bytes of Natsume Sōseki's *I Am a Cat* (Aozora Bunko, ruby removed), `md_rust_book.md` 174,237 bytes of *The Rust Programming Language* chapters 3-6, `code_rust.txt` 100,000 bytes of Rust source. All are in [`bench-compare/data`](bench-compare/data).
 
 - Every chunk of every row above was recounted with tiktoken: none is over budget, for chunkedrs or text-splitter.
-- At 512 tokens chunkedrs takes 1.5 to 1.8 times one `encode` of the document, whatever the strategy, and 1.8 to 2.9 times at 128. It encodes the document once, with each token's end offset from the encoder, and counts each chunk by reusing the document's ids between the chunk's first and last tiktoken cut position, encoding only the two ends again; finding boundaries and building chunks is the rest.
-- Against 3.1.0: 1 to 23% less time; least on Chinese with the recursive strategy at 512 tokens (1%), whose time is mostly the encode itself, most on code. Against 2.2.0: 35 to 52% less. All four give the same chunks.
-- `cl100k_base` gives a similar picture: 1.4 to 1.9 times one `encode` at 512 tokens (3.1.0: up to 2.07 times, on Japanese and on Markdown with the markdown strategy) and 2 to 24% less time than 3.1.0. With tiktoken's default threads, the whole-document encode of these texts runs on several threads and chunkedrs takes 0.06 to 0.18 ms (3.1.0: 0.07 to 0.21 ms).
+- At 512 tokens chunkedrs takes 1.4 to 1.8 times one `encode` of the document, whatever the strategy, and 1.6 to 2.5 times at 128. It encodes the document once, with each token's end offset from the encoder, and counts each chunk by reusing the document's ids between the chunk's first and last tiktoken cut position, encoding only the two ends again; finding boundaries and building chunks is the rest.
+- Against 3.1.0: 7 to 29% less time; least on Chinese with the recursive strategy at 512 tokens, whose time is mostly the encode itself, most on code at 128. Against 2.2.0: 44 to 53% less. All four give the same chunks.
+- `cl100k_base` gives a similar picture at 512 tokens: 1.4 to 1.8 times one `encode` (3.1.0: up to 2.05 times) and 11 to 29% less time than 3.1.0. At 128 tokens it takes 1.7 to 3.1 times one `encode`, most on Japanese, which that encoding splits into more and smaller chunks. With tiktoken's default threads, the whole-document encode of these texts runs on several threads and chunkedrs takes 0.05 to 0.15 ms (3.1.0: 0.07 to 0.20 ms).
 - `Chunker::split_batch` on 80 documents (the five corpora 16 times, 13.3 MB): 7.4 ms one after another, 2.3 ms as a batch.
 
 Reproduce with `TIKTOKEN_THREADS=1 cargo run --release -p bench-compare`.
