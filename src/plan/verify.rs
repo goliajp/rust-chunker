@@ -19,8 +19,9 @@
 use super::Doc;
 
 /// `count(&doc.text[s..e])`, reusing the document's ids between the chunk's
-/// first and last cut.
-pub(crate) fn count(doc: &Doc<'_>, s: usize, e: usize) -> usize {
+/// first and last cut. `first..last` are the document tokens the chunk
+/// touches, which is where the two cuts are looked up from.
+pub(crate) fn count(doc: &Doc<'_>, s: usize, e: usize, first: usize, last: usize) -> usize {
     let text = &doc.text[s..e];
     let enc = doc.encoder;
     let Some(h) = enc.next_cut(text, 1) else {
@@ -30,7 +31,7 @@ pub(crate) fn count(doc: &Doc<'_>, s: usize, e: usize) -> usize {
     let t = enc
         .prev_cut(&text[h..], text.len() - h)
         .map_or(h, |t| h + t);
-    let middle = doc.boundary(s + t) - doc.boundary(s + h);
+    let middle = doc.boundary_near(s + t, last) - doc.boundary_near(s + h, first);
     enc.count(&text[..h]) + middle + enc.count(&text[t..])
 }
 
@@ -63,7 +64,14 @@ mod tests {
                     if e <= s {
                         break;
                     }
-                    assert_eq!(count(&doc, s, e), enc.count(&text[s..e]), "{name} {s}..{e}");
+                    let (first, last) = doc.span(s, e);
+                    assert_eq!(
+                        count(&doc, s, e, first, last),
+                        enc.count(&text[s..e]),
+                        "{name} {s}..{e}"
+                    );
+                    // any hint gives the same count
+                    assert_eq!(count(&doc, s, e, 0, usize::MAX), enc.count(&text[s..e]));
                     checked += 1;
                     s = text.ceil_char_boundary(s + len / 3 + 1);
                 }
