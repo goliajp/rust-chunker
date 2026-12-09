@@ -8,10 +8,12 @@
 //! cut, and the window shrinks in the rare case that count is over budget.
 //! That count reuses the document's ids wherever it can (`verify.rs`).
 
+mod near;
 mod scan;
 mod verify;
 
 use crate::Chunk;
+use near::near;
 #[cfg(test)]
 pub(crate) use scan::newlines;
 use scan::{Matcher, Scan};
@@ -57,17 +59,29 @@ impl<'a> Doc<'a> {
             .saturating_sub(1)
     }
 
-    /// Index of the token that starts at `byte`, which must be a token
-    /// boundary.
-    fn boundary(&self, byte: usize) -> usize {
-        let i = self.boundary_at_or_after(byte);
-        debug_assert_eq!(self.bounds[i], byte, "{byte} is not a token boundary");
-        i
-    }
-
     /// Index of the first token boundary at or after `byte`.
     fn boundary_at_or_after(&self, byte: usize) -> usize {
         self.bounds.partition_point(|&b| b < byte)
+    }
+
+    /// [`token_at`](Self::token_at), searching outwards from token `hint`:
+    /// the planner asks about places a few tokens from one it just left.
+    fn token_at_near(&self, byte: usize, hint: usize) -> usize {
+        near(&self.bounds, hint, |b| b <= byte).saturating_sub(1)
+    }
+
+    /// [`boundary_at_or_after`](Self::boundary_at_or_after), searching
+    /// outwards from token `hint`.
+    fn boundary_at_or_after_near(&self, byte: usize, hint: usize) -> usize {
+        near(&self.bounds, hint, |b| b < byte)
+    }
+
+    /// Index of the token that starts at `byte`, which must be a token
+    /// boundary, searching outwards from token `hint`.
+    fn boundary_near(&self, byte: usize, hint: usize) -> usize {
+        let i = self.boundary_at_or_after_near(byte, hint);
+        debug_assert_eq!(self.bounds[i], byte, "{byte} is not a token boundary");
+        i
     }
 
     /// The token range covering `start..end`, widened where a boundary falls
@@ -91,7 +105,8 @@ impl<'a> Doc<'a> {
 
     /// A chunk for `piece`, with its token span in the document.
     pub fn chunk(&self, piece: Piece, section_path: &[&'a str]) -> Chunk<'a> {
-        let (start_token, end_token) = self.span(piece.start, piece.end);
+        let (start_token, end_token) = (piece.first, piece.last);
+        debug_assert_eq!((start_token, end_token), self.span(piece.start, piece.end));
         Chunk {
             content: &self.text[piece.start..piece.end],
             index: 0,
@@ -105,12 +120,15 @@ impl<'a> Doc<'a> {
     }
 }
 
-/// One planned chunk: a byte range of the document and its own token count.
+/// One planned chunk: a byte range of the document, its own token count,
+/// and the document tokens `first..last` that the range touches.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Piece {
     pub start: usize,
     pub end: usize,
     pub tokens: usize,
+    first: usize,
+    last: usize,
 }
 
 /// A separator tier: separators searched in the text, or cut positions a
@@ -149,6 +167,17 @@ struct Planner<'d> {
     scans: Vec<Scan<'d>>,
     hi: usize,
     max: usize,
+    /// The document token a recent lookup landed on: the next is near it.
+    near: usize,
+}
+
+/// What [`Planner::choose`] settled on: where the chunk ends, its own token
+/// count, and the document tokens `first..last` it touches.
+struct Chosen {
+    end: usize,
+    tokens: usize,
+    first: usize,
+    last: usize,
 }
 
 impl Planner<'_> {
@@ -162,12 +191,15 @@ impl Planner<'_> {
 
     /// End and token count of the chunk starting at `s` that must end after
     /// `floor`. Over budget only when it is one character past `floor`.
-    fn choose(&mut self, s: usize, floor: usize) -> (usize, usize) {
+    fn choose(&mut self, s: usize, floor: usize) -> Chosen {
         let doc = self.doc;
         let text = doc.text;
         let one = next_char_boundary(text, floor);
-        let t = doc.token_at(s);
-        let mut lim = doc.bounds[(t + self.max).min(doc.token_count())].min(self.hi);
+        let count = doc.token_count();
+        let t = doc.token_at_near(s, self.near);
+        let first = t.min(count);
+        let mut last = (t + self.max).min(count);
+        let mut lim = doc.bounds[last].min(self.hi);
         loop {
             let e = if lim >= self.hi {
                 self.hi
@@ -177,12 +209,19 @@ impl Planner<'_> {
                     if e <= floor { one } else { e }
                 })
             };
-            let n = verify::count(doc, s, e);
+            last = doc.boundary_at_or_after_near(e, last);
+            let n = verify::count(doc, s, e, first, last);
             if n <= self.max || e <= one {
-                return (e, n);
+                self.near = last;
+                return Chosen {
+                    end: e,
+                    tokens: n,
+                    first,
+                    last: last.min(count).max(first),
+                };
             }
             // shrink the window by the excess, measured in document tokens
-            let back = doc.boundary_at_or_after(e).saturating_sub(n - self.max);
+            let back = last.saturating_sub(n - self.max);
             let shrunk = doc.bounds[back];
             lim = if shrunk < e {
                 shrunk
@@ -198,7 +237,8 @@ impl Planner<'_> {
     fn overlap_start(&self, s: usize, e: usize, overlap: usize) -> usize {
         let doc = self.doc;
         let text = doc.text;
-        let back = doc.boundary_at_or_after(e).saturating_sub(overlap);
+        let back = self.near.saturating_sub(overlap);
+        debug_assert_eq!(self.near, doc.boundary_at_or_after(e));
         let mut start = doc.bounds[back];
         while start < text.len() && !text.is_char_boundary(start) {
             start += 1;
@@ -232,6 +272,7 @@ pub(crate) fn plan(
         scans,
         hi,
         max,
+        near: doc.token_at(lo),
     };
     // overlap below the budget, so every chunk adds at least one new token
     let overlap = overlap.min(max.saturating_sub(1));
@@ -239,16 +280,19 @@ pub(crate) fn plan(
     let mut s = lo;
     let mut prev_end = lo;
     while prev_end < hi {
-        let (mut e, mut n) = planner.choose(s, prev_end);
-        if n > max && s < prev_end {
+        let mut c = planner.choose(s, prev_end);
+        if c.tokens > max && s < prev_end {
             // the overlap leaves no room for new text: start without it
             s = prev_end;
-            (e, n) = planner.choose(s, prev_end);
+            c = planner.choose(s, prev_end);
         }
+        let e = c.end;
         out.push(Piece {
             start: s,
             end: e,
-            tokens: n,
+            tokens: c.tokens,
+            first: c.first,
+            last: c.last,
         });
         prev_end = e;
         s = if overlap > 0 && e < hi {
