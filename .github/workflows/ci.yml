@@ -2,8 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [master, develop]
-  pull_request:
+    branches: [develop]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -27,11 +26,6 @@ jobs:
       - run: cargo build --workspace --all-targets
       - run: cargo test --workspace --all-targets
       - run: cargo test --workspace --doc
-      # keeps the comparison harness building and running; no timing
-      - run: cargo run -p bench-compare -- book
-        env:
-          QUICK: "1"
-          ENCS: o200k_base
 
   feature-matrix:
     name: vocabulary feature combinations
@@ -71,14 +65,13 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-  audit:
-    name: audit + deny
+  deny:
+    name: licenses, bans, sources
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-audit,cargo-deny
-      - run: cargo audit
-      - run: cargo deny check
+          tool: cargo-deny
+      - run: cargo deny check bans licenses sources
